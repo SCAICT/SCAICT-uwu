@@ -88,37 +88,43 @@ class SendGift(uwu.build.Build):
         @discord.ui.button(
             label="領取獎勵", style=discord.ButtonStyle.success, custom_id="get_gift"
         )
-        async def get_gift(self, button: discord.ui.Button, ctx) -> None:
+        async def get_gift(
+            self,
+            button: discord.ui.Button,
+            interaction: discord.Interaction,
+        ) -> None:
             """
             Parameters:
                 button (discord.ui.Button):
-                ctx:
+                interaction (discord.Interaction):
             """
 
             self.type, self.count = self.__get_btn_attr(
-                ctx.message.id
+                interaction.message.id
             )  # 傳入按鈕的訊息 ID，得到按鈕的屬性
 
             if self.type is None or self.count is None:
                 button.label = "出問題了"  # Change the button's label to "已領取"
                 button.disabled = True  # 關閉按鈕，避免錯誤再被觸發
-                await ctx.response.edit_message(view=self)
+                await interaction.response.edit_message(view=self)
                 button.disabled = True  # 關閉按鈕，避免重複點擊
                 print(
-                    f"{ctx.user.id},{ctx.user} throw error by get_gift {datetime.datetime.now()}"
+                    f"{interaction.user.id},{interaction.user} throw error by get_gift {datetime.datetime.now()}"
                 )
 
-                return await ctx.respond(
+                await interaction.respond(
                     "好像出了點問題，你可能已經領過或伺服器內部錯誤。若有異議請在收到此訊息兩天內截圖此畫面提交客服單回報",
                     ephemeral=False,
                 )
 
+                return
+
             self.type = "point" if self.type == "電電點" else "ticket"
-            self.__reward(ctx.user.id, ctx.user, self.type, self.count)
+            self.__reward(interaction.user.id, interaction.user, self.type, self.count)
             # log
             button.label = "已領取"  # Change the button's label to "已領取"
             button.disabled = True  # 關閉按鈕，避免重複點擊
-            await ctx.response.edit_message(view=self)
+            await interaction.response.edit_message(view=self)
 
     def cache_users_by_name(self) -> dict[str, discord.User]:
         """
@@ -132,7 +138,7 @@ class SendGift(uwu.build.Build):
     @discord.slash_command(name="發送禮物", description="dm_gift")
     async def send_dm_gift(
         self,
-        ctx,
+        ctx: discord.ApplicationContext,
         target_str: str = discord.Option(
             str, "發送對象（用半形逗號分隔多個使用者名稱）", required=True
         ),
@@ -141,7 +147,7 @@ class SendGift(uwu.build.Build):
     ) -> None:
         """
         Parameters:
-            ctx:
+            ctx (discord.ApplicationContext):
             target_str (str):
             gift_type (str):
             count (int):
@@ -167,7 +173,15 @@ class SendGift(uwu.build.Build):
             target_usernames = target_str.split(",")
             target_users = []
 
-            async def fetch_user_by_name(name):
+            async def fetch_user_by_name(name: str) -> discord.User | None:
+                """
+                Parameters:
+                    name (str):
+
+                Returns:
+                    discord.User | None:
+                """
+
                 user_obj = discord.utils.find(lambda u: u.name == name, self.bot.users)
 
                 if user_obj:
@@ -176,7 +190,7 @@ class SendGift(uwu.build.Build):
                     except Exception as e:
                         print(f"Failed to fetch user with ID {user_obj.id}: {str(e)}")
 
-                        return
+                return None
 
             for username in target_usernames:
                 username = username.strip()
